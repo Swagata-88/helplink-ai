@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HelpLink-AI | Volunteers</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="nav-placeholder"></div>
+
+  <main class="container">
+    <section class="page-header">
+      <h2>Volunteer Coordination</h2>
+      <p>Track who is available, add new responders, and review AI-recommended matches for open needs.</p>
+    </section>
+
+    <section class="report-grid" id="volunteer-metrics"></section>
+
+    <section class="split">
+      <article class="card">
+        <div class="card-title">Add Volunteer</div>
+        <div class="card-sub">Register a responder and include the skill that best describes their support area.</div>
+
+        <form id="volunteer-form" class="form-grid">
+          <div>
+            <label for="vol-name">Full Name</label>
+            <input id="vol-name" type="text" placeholder="Volunteer name" required />
+          </div>
+
+          <div>
+            <label for="vol-area">Preferred Area</label>
+            <input id="vol-area" type="text" placeholder="North Ward" required />
+          </div>
+
+          <div>
+            <label for="vol-skill">Primary Skill</label>
+            <select id="vol-skill" required>
+              <option value="">Select skill</option>
+              <option>Plumbing / Water</option>
+              <option>Sanitation</option>
+              <option>Medical / Nursing</option>
+              <option>Food Distribution</option>
+              <option>Teaching / Education</option>
+              <option>Construction / Shelter</option>
+              <option>Elder / Child Care</option>
+              <option>General Helper</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="vol-avail">Availability</label>
+            <select id="vol-avail" required>
+              <option value="">Select availability</option>
+              <option>Available Now</option>
+              <option>Flexible</option>
+              <option>Evenings Only</option>
+              <option>Weekends Only</option>
+            </select>
+          </div>
+
+          <div class="form-full">
+            <label for="vol-tasks">Completed Tasks</label>
+            <input id="vol-tasks" type="number" min="0" value="0" required />
+          </div>
+
+          <div class="form-full">
+            <button class="btn btn-green" type="submit">Add Volunteer</button>
+          </div>
+        </form>
+      </article>
+
+      <article class="stack-lg">
+        <div class="ai-box">
+          <div class="ai-avatar">
+            <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.96 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+          </div>
+          <div>
+            <div class="ai-label">MATCHING RECOMMENDATION</div>
+            <div class="ai-content" id="volunteer-ai-copy">
+              Analyzing the strongest volunteer-to-need pairings.
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Suggested Matches</div>
+          <div class="card-sub">Open needs paired with the best current volunteer profile.</div>
+          <div class="stack-lg" id="suggested-matches"></div>
+        </div>
+      </article>
+    </section>
+
+    <div class="divider"></div>
+
+    <section class="split">
+      <article class="card">
+        <div class="card-title">Volunteer Roster</div>
+        <div class="card-sub">All responders currently stored in the prototype.</div>
+        <div class="vol-grid" id="volunteer-grid"></div>
+      </article>
+
+      <article class="card">
+        <div class="card-title">Needs Waiting for Support</div>
+        <div class="card-sub">Review open tasks that still need a response team.</div>
+        <div class="needs-list" id="volunteer-needs"></div>
+      </article>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const form = document.getElementById('volunteer-form');
+
+      function renderVolunteerPage() {
+        const volunteers = getVolunteers();
+        const needs = getNeeds();
+        const openNeeds = needs.filter(need => need.status !== 'matched');
+        const availableNow = volunteers.filter(vol => vol.avail === 'Available Now' || vol.avail === 'Flexible');
+        const taskTotal = volunteers.reduce((sum, vol) => sum + Number(vol.tasks || 0), 0);
+        const uniqueSkills = new Set(volunteers.map(vol => vol.skill)).size;
+
+        document.getElementById('volunteer-metrics').innerHTML = `
+          <div class="metric-card">
+            <div class="metric-num">${volunteers.length}</div>
+            <div class="metric-label">Total Volunteers</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-num">${availableNow.length}</div>
+            <div class="metric-label">Ready Now</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-num">${taskTotal}</div>
+            <div class="metric-label">Tasks Completed</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-num">${uniqueSkills}</div>
+            <div class="metric-label">Skill Categories</div>
+          </div>
+        `;
+
+        document.getElementById('volunteer-grid').innerHTML = volunteers.map(vol => `
+          <article class="vol-card">
+            <div class="vol-avatar">${initials(vol.name)}</div>
+            <div class="vol-name">${vol.name}</div>
+            <div class="vol-skill">${vol.skill}</div>
+            <div><span class="skill-tag">${vol.area}</span></div>
+            <div class="vol-status">
+              <span class="status-dot"></span>
+              <span>${vol.avail} · ${vol.tasks} tasks completed</span>
+            </div>
+          </article>
+        `).join('');
+
+        const matchRows = openNeeds.slice(0, 4).map(need => {
+          const bestMatch = getBestMatch(need.category, volunteers);
+          return `
+            <div class="list-row">
+              <div>
+                <div class="list-title">${need.category} · ${need.area}</div>
+                <div class="list-sub">${bestMatch.name} is the strongest fit for this case.</div>
+              </div>
+              <span class="badge badge-${need.priority}">${need.priority.toUpperCase()}</span>
+            </div>
+          `;
+        }).join('');
+        document.getElementById('suggested-matches').innerHTML = matchRows || '<div class="empty-state">No open needs are waiting for assignment.</div>';
+
+        const urgentNeed = openNeeds.find(need => need.priority === 'high');
+        document.getElementById('volunteer-ai-copy').textContent = urgentNeed
+          ? `${getBestMatch(urgentNeed.category, volunteers).name} is the best immediate responder for ${urgentNeed.category} in ${urgentNeed.area}. Consider confirming that assignment first because it affects ${urgentNeed.people} people.`
+          : 'The current queue is stable. This is a good moment to onboard more volunteers and broaden area coverage.';
+
+        document.getElementById('volunteer-needs').innerHTML = openNeeds.length ? openNeeds.map(need => {
+          const bestMatch = getBestMatch(need.category, volunteers);
+          return `
+            <article class="need-card">
+              <div class="need-icon ${need.priority}">${need.icon}</div>
+              <div class="need-info">
+                <div class="need-title">${need.category}</div>
+                <div class="need-meta">
+                  <span>${need.area}</span>
+                  <span>${need.people} people</span>
+                  <span>Suggested: ${bestMatch.name}</span>
+                </div>
+                <div class="need-desc">${need.desc}</div>
+              </div>
+            </article>
+          `;
+        }).join('') : '<div class="empty-state">All known needs are currently matched.</div>';
+      }
+
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        const volunteers = getVolunteers();
+        const name = document.getElementById('vol-name').value.trim();
+        const area = document.getElementById('vol-area').value.trim();
+        const skill = document.getElementById('vol-skill').value;
+        const avail = document.getElementById('vol-avail').value;
+        const tasks = Number(document.getElementById('vol-tasks').value);
+
+        volunteers.push({
+          id: Date.now(),
+          name,
+          skill,
+          area,
+          avail,
+          tasks,
+        });
+
+        saveVolunteers(volunteers);
+        addLog('🤝', 'var(--blue)', `Volunteer Added — ${name} registered for ${area}`);
+        showToast(`${name} added to the volunteer roster`);
+        form.reset();
+        renderVolunteerPage();
+      });
+
+      renderVolunteerPage();
+    });
+  </script>
+</body>
+</html>

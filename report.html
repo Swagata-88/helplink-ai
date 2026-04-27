@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HelpLink-AI | Report Need</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="nav-placeholder"></div>
+
+  <main class="container">
+    <section class="page-header">
+      <h2>Report a Community Need</h2>
+      <p>Capture field information quickly so your team can score urgency and coordinate the right response.</p>
+    </section>
+
+    <section class="report-grid" id="report-metrics"></section>
+
+    <section class="split">
+      <article class="card">
+        <div class="card-title">Field Intake Form</div>
+        <div class="card-sub">Use this to digitize information from paper surveys and on-ground updates.</div>
+
+        <form id="need-form" class="form-grid">
+          <div>
+            <label for="reporter">Reporter Name</label>
+            <input id="reporter" name="reporter" type="text" placeholder="Enter field worker name" required />
+          </div>
+
+          <div>
+            <label for="area">Area / Ward</label>
+            <input id="area" name="area" type="text" placeholder="North Ward" required />
+          </div>
+
+          <div>
+            <label for="category">Need Category</label>
+            <select id="category" name="category" required>
+              <option value="">Select category</option>
+              <option>Clean Water</option>
+              <option>Medical / Health</option>
+              <option>Food & Nutrition</option>
+              <option>Education</option>
+              <option>Shelter</option>
+              <option>Sanitation</option>
+              <option>Child Welfare</option>
+              <option>Elder Care</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="people">People Affected</label>
+            <input id="people" name="people" type="number" min="1" placeholder="25" required />
+          </div>
+
+          <div class="form-full">
+            <label for="description">Situation Description</label>
+            <textarea id="description" name="description" placeholder="Describe what is happening, for how long, and what risk the community is facing." required></textarea>
+          </div>
+
+          <div class="form-full">
+            <button class="btn btn-green" type="submit">Submit Need Report</button>
+          </div>
+        </form>
+      </article>
+
+      <article class="stack-lg">
+        <div class="card">
+          <div class="card-title">AI Priority Preview</div>
+          <div class="card-sub">This updates live as you fill in the form.</div>
+          <div class="stack-lg">
+            <div>
+              <div class="mini-stat">
+                <strong>Predicted Priority</strong>
+                <span id="priority-preview-badge" class="badge badge-low">LOW</span>
+              </div>
+              <div class="progress-bar">
+                <div id="priority-preview-bar" class="progress-fill" style="width:28%; background:var(--blue);"></div>
+              </div>
+            </div>
+            <div class="section-note" id="priority-preview-text">
+              Add a description and the number of people affected to see how the current case might be prioritized.
+            </div>
+          </div>
+        </div>
+
+        <div class="ai-box">
+          <div class="ai-avatar">
+            <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm4.93 8.36l-5.66 5.66a1 1 0 01-1.41 0l-2.79-2.79 1.41-1.41 2.09 2.09 4.95-4.95z"/></svg>
+          </div>
+          <div>
+            <div class="ai-label">DATA QUALITY TIP</div>
+            <div class="ai-content">
+              Include the duration of the issue, visible risks, and who is affected most. That gives the matching workflow better context to prioritize the response.
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Recent Submitted Reports</div>
+          <div class="card-sub">Newest entries currently stored in the local prototype.</div>
+          <div class="needs-list" id="recent-reports"></div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const iconMap = {
+        'Clean Water': '💧',
+        'Medical / Health': '🏥',
+        'Food & Nutrition': '🍱',
+        'Education': '📚',
+        'Shelter': '🏠',
+        'Sanitation': '🧼',
+        'Child Welfare': '🧒',
+        'Elder Care': '🫶',
+      };
+
+      const form = document.getElementById('need-form');
+      const categoryField = document.getElementById('category');
+      const peopleField = document.getElementById('people');
+      const descriptionField = document.getElementById('description');
+      const badge = document.getElementById('priority-preview-badge');
+      const previewBar = document.getElementById('priority-preview-bar');
+      const previewText = document.getElementById('priority-preview-text');
+
+      function renderMetrics() {
+        const needs = getNeeds();
+        const openNeeds = needs.filter(need => need.status !== 'matched');
+        const highPriority = openNeeds.filter(need => need.priority === 'high').length;
+        const averageImpact = openNeeds.length
+          ? Math.round(openNeeds.reduce((sum, need) => sum + Number(need.people || 0), 0) / openNeeds.length)
+          : 0;
+        const areaCount = new Set(openNeeds.map(need => need.area)).size;
+
+        document.getElementById('report-metrics').innerHTML = `
+          <div class="metric-card">
+            <div class="metric-num">${needs.length}</div>
+            <div class="metric-label">Total Reports</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-num">${highPriority}</div>
+            <div class="metric-label">High Alerts</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-num">${averageImpact}</div>
+            <div class="metric-label">Avg. People Per Case</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-num">${areaCount}</div>
+            <div class="metric-label">Active Areas</div>
+          </div>
+        `;
+      }
+
+      function renderRecentReports() {
+        const needs = getNeeds().slice().reverse().slice(0, 4);
+        document.getElementById('recent-reports').innerHTML = needs.map(need => `
+          <article class="need-card">
+            <div class="need-icon ${need.priority}">${need.icon}</div>
+            <div class="need-info">
+              <div class="need-title">${need.category}</div>
+              <div class="need-meta">
+                <span>${need.area}</span>
+                <span>${need.people} people</span>
+                <span>${need.time}</span>
+              </div>
+              <div class="need-desc">${need.desc}</div>
+            </div>
+            <span class="badge badge-${need.priority}">${need.priority.toUpperCase()}</span>
+          </article>
+        `).join('');
+      }
+
+      function updatePreview() {
+        const people = peopleField.value;
+        const description = descriptionField.value.trim();
+        if (!people && !description) {
+          badge.className = 'badge badge-low';
+          badge.textContent = 'LOW';
+          previewBar.style.width = '28%';
+          previewBar.style.background = 'var(--blue)';
+          previewText.textContent = 'Add a description and the number of people affected to see how the current case might be prioritized.';
+          return;
+        }
+
+        const priority = scorePriority(description || '', people || 0);
+        const config = {
+          high: {
+            badge: 'badge-high',
+            width: '100%',
+            color: 'var(--red)',
+            text: 'This report looks time-sensitive. Consider prioritizing rapid volunteer assignment and follow-up verification.',
+          },
+          medium: {
+            badge: 'badge-medium',
+            width: '68%',
+            color: 'var(--amber)',
+            text: 'This report likely needs attention soon, but may still allow for planned scheduling and coordinated response.',
+          },
+          low: {
+            badge: 'badge-low',
+            width: '36%',
+            color: 'var(--blue)',
+            text: 'This report appears lower urgency. It should still be tracked, verified, and queued for response planning.',
+          },
+        };
+        const state = config[priority];
+        badge.className = `badge ${state.badge}`;
+        badge.textContent = priority.toUpperCase();
+        previewBar.style.width = state.width;
+        previewBar.style.background = state.color;
+        previewText.textContent = state.text;
+      }
+
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        const needs = getNeeds();
+        const category = categoryField.value;
+        const area = document.getElementById('area').value.trim();
+        const people = Number(peopleField.value);
+        const desc = descriptionField.value.trim();
+        const reporter = document.getElementById('reporter').value.trim();
+        const priority = scorePriority(desc, people);
+
+        needs.push({
+          id: Date.now(),
+          category,
+          area,
+          people,
+          priority,
+          icon: iconMap[category] || '📌',
+          desc,
+          reporter,
+          status: 'open',
+          time: 'Just now',
+        });
+
+        saveNeeds(needs);
+        addLog('📋', 'var(--amber)', `New Need Reported — ${category} reported in ${area}`);
+        showToast('Need report saved to HelpLink-AI');
+        form.reset();
+        updatePreview();
+        renderMetrics();
+        renderRecentReports();
+      });
+
+      [categoryField, peopleField, descriptionField].forEach(field => {
+        field.addEventListener('input', updatePreview);
+        field.addEventListener('change', updatePreview);
+      });
+
+      renderMetrics();
+      renderRecentReports();
+      updatePreview();
+    });
+  </script>
+</body>
+</html>

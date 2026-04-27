@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HelpLink-AI | Smart Resource Allocation</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="nav-placeholder"></div>
+
+  <section class="hero">
+    <div class="hero-badge">SMART RESOURCE ALLOCATION FOR SOCIAL IMPACT</div>
+    <h1>Turn scattered community reports into coordinated local action.</h1>
+    <p>
+      HelpLink-AI brings together paper surveys, field updates, and volunteer capacity
+      so local groups can spot urgent needs faster and respond where impact matters most.
+    </p>
+    <div class="hero-btns">
+      <a class="btn btn-primary" href="dashboard.html">View Live Dashboard</a>
+      <a class="btn btn-outline" href="report.html">Report a Community Need</a>
+    </div>
+  </section>
+
+  <section class="stats-bar">
+    <div class="stat-item">
+      <div class="stat-num" id="home-open-needs">0</div>
+      <div class="stat-label">Open Needs</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num" id="home-people-impacted">0</div>
+      <div class="stat-label">People Impacted</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num" id="home-volunteers-now">0</div>
+      <div class="stat-label">Available Volunteers</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num" id="home-areas-covered">0</div>
+      <div class="stat-label">Areas Covered</div>
+    </div>
+  </section>
+
+  <main class="container">
+    <section class="page-header">
+      <h2>How HelpLink-AI Works</h2>
+      <p>Designed for NGOs, student groups, and social teams that need quick situational awareness.</p>
+    </section>
+
+    <section class="how-grid">
+      <article class="card how-card">
+        <div class="icon">01</div>
+        <div class="card-title">Capture scattered reports</div>
+        <p>Collect field notes, survey results, and phone updates into one shared need register.</p>
+      </article>
+      <article class="card how-card">
+        <div class="icon">02</div>
+        <div class="card-title">Score urgency with AI rules</div>
+        <p>Estimate which reports are critical by combining risk language, affected population, and delay.</p>
+      </article>
+      <article class="card how-card">
+        <div class="icon">03</div>
+        <div class="card-title">Match volunteers quickly</div>
+        <p>Suggest the best available volunteer based on skill type, availability, and area relevance.</p>
+      </article>
+      <article class="card how-card">
+        <div class="icon">04</div>
+        <div class="card-title">Track response momentum</div>
+        <p>Monitor matches, submissions, and progress so teams can keep work moving across wards.</p>
+      </article>
+    </section>
+
+    <section class="split">
+      <article class="card">
+        <div class="card-title">Priority Snapshot</div>
+        <div class="card-sub">Live breakdown of the need queue.</div>
+        <div class="stack-lg" id="priority-breakdown"></div>
+      </article>
+
+      <article class="card">
+        <div class="card-title">Urgent Needs Right Now</div>
+        <div class="card-sub">Top field reports that need immediate attention.</div>
+        <div class="needs-list" id="home-needs-list"></div>
+      </article>
+    </section>
+
+    <div class="divider"></div>
+
+    <section class="split">
+      <article class="card">
+        <div class="card-title">Volunteer Readiness</div>
+        <div class="card-sub">People currently available to respond.</div>
+        <div class="vol-grid" id="home-vol-grid"></div>
+      </article>
+
+      <article class="card">
+        <div class="card-title">Recent Platform Activity</div>
+        <div class="card-sub">Actions logged across reporting and matching workflows.</div>
+        <div class="stack-lg" id="home-activity"></div>
+      </article>
+    </section>
+
+    <div class="divider"></div>
+
+    <section class="ai-box">
+      <div class="ai-avatar">
+        <svg viewBox="0 0 24 24"><path d="M12 2l2.39 4.84L20 9.27l-4 3.9.94 5.53L12 16.77 7.06 18.7 8 13.17l-4-3.9 5.61-.43L12 2z"/></svg>
+      </div>
+      <div>
+        <div class="ai-label">AI RESPONSE SUMMARY</div>
+        <div class="ai-content" id="home-ai-summary">
+          Analyzing current reports and volunteer availability.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const needs = getNeeds();
+      const volunteers = getVolunteers();
+      const logs = getLog();
+      const openNeeds = needs.filter(need => need.status !== 'matched');
+      const peopleImpacted = openNeeds.reduce((sum, need) => sum + Number(need.people || 0), 0);
+      const areasCovered = new Set(needs.map(need => need.area)).size;
+      const volunteersNow = volunteers.filter(vol => vol.avail === 'Available Now' || vol.avail === 'Flexible').length;
+
+      document.getElementById('home-open-needs').textContent = openNeeds.length;
+      document.getElementById('home-people-impacted').textContent = peopleImpacted;
+      document.getElementById('home-volunteers-now').textContent = volunteersNow;
+      document.getElementById('home-areas-covered').textContent = areasCovered;
+
+      const priorityCounts = {
+        high: openNeeds.filter(need => need.priority === 'high').length,
+        medium: openNeeds.filter(need => need.priority === 'medium').length,
+        low: openNeeds.filter(need => need.priority === 'low').length,
+        matched: needs.filter(need => need.status === 'matched').length,
+      };
+      const maxPriority = Math.max(priorityCounts.high, priorityCounts.medium, priorityCounts.low, priorityCounts.matched, 1);
+
+      document.getElementById('priority-breakdown').innerHTML = Object.entries(priorityCounts).map(([priority, count]) => {
+        const labels = {
+          high: 'High urgency',
+          medium: 'Medium urgency',
+          low: 'Lower urgency',
+          matched: 'Already matched',
+        };
+        const colors = {
+          high: 'var(--red)',
+          medium: 'var(--amber)',
+          low: 'var(--blue)',
+          matched: 'var(--green)',
+        };
+        const width = Math.max((count / maxPriority) * 100, count ? 18 : 0);
+        return `
+          <div>
+            <div class="mini-stat">
+              <strong>${labels[priority]}</strong>
+              <span>${count} cases</span>
+            </div>
+            <div class="progress-bar">
+              <div class="progress-fill" style="width:${width}%; background:${colors[priority]};"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const topNeeds = [...openNeeds]
+        .sort((a, b) => {
+          const order = { high: 3, medium: 2, low: 1 };
+          return (order[b.priority] || 0) - (order[a.priority] || 0);
+        })
+        .slice(0, 3);
+
+      document.getElementById('home-needs-list').innerHTML = topNeeds.map(need => `
+        <article class="need-card">
+          <div class="need-icon ${need.priority}">${need.icon}</div>
+          <div class="need-info">
+            <div class="need-title">${need.category}</div>
+            <div class="need-meta">
+              <span>${need.area}</span>
+              <span>${need.people} people</span>
+              <span>${need.time}</span>
+            </div>
+            <div class="need-desc">${need.desc}</div>
+          </div>
+          <span class="badge badge-${need.priority}">${need.priority.toUpperCase()}</span>
+        </article>
+      `).join('');
+
+      const readyVolunteers = volunteers
+        .filter(vol => vol.avail === 'Available Now' || vol.avail === 'Flexible')
+        .slice(0, 4);
+
+      document.getElementById('home-vol-grid').innerHTML = readyVolunteers.map(vol => `
+        <article class="vol-card">
+          <div class="vol-avatar">${initials(vol.name)}</div>
+          <div class="vol-name">${vol.name}</div>
+          <div class="vol-skill">${vol.skill}</div>
+          <div><span class="skill-tag">${vol.area}</span></div>
+          <div class="vol-status">
+            <span class="status-dot"></span>
+            <span>${vol.avail} · ${vol.tasks} tasks handled</span>
+          </div>
+        </article>
+      `).join('');
+
+      document.getElementById('home-activity').innerHTML = logs.slice(0, 4).map(item => `
+        <div class="activity-item">
+          <div class="activity-icon" style="color:${item.color};">${item.icon}</div>
+          <div>
+            <div>${item.text}</div>
+            <div class="activity-time">${item.time}</div>
+          </div>
+        </div>
+      `).join('');
+
+      const highestOpen = openNeeds.find(need => need.priority === 'high');
+      const summary = highestOpen
+        ? `The strongest response signal is ${highestOpen.category} in ${highestOpen.area}, affecting ${highestOpen.people} people. There are ${volunteersNow} volunteers ready now, so the fastest next move is matching specialized responders to high-priority cases first.`
+        : `All current cases are already matched. Focus can shift to monitoring follow-up completion and onboarding more volunteers for surge readiness.`;
+
+      document.getElementById('home-ai-summary').textContent = summary;
+    });
+  </script>
+</body>
+</html>

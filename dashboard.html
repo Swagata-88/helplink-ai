@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HelpLink-AI | Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- Leaflet.js -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    #leaflet-map {
+      height: 340px;
+      width: 100%;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      z-index: 1;
+    }
+  </style>
+</head>
+<body>
+  <div id="nav-placeholder"></div>
+
+  <main class="container">
+    <section class="page-header">
+      <h2>Needs Intelligence Dashboard</h2>
+      <p>Monitor urgent cases, understand where they are concentrated, and assign volunteers with one click.</p>
+    </section>
+
+    <section class="report-grid" id="dashboard-metrics"></section>
+
+    <!-- REAL LEAFLET MAP (replaces old map-container) -->
+    <div id="leaflet-map" style="margin-bottom:1.5rem;"></div>
+
+    <section class="filter-tabs" id="dashboard-filters">
+      <button class="filter-tab active" data-filter="all">All Needs</button>
+      <button class="filter-tab" data-filter="high">🔴 High</button>
+      <button class="filter-tab" data-filter="medium">🟠 Medium</button>
+      <button class="filter-tab" data-filter="low">🔵 Low</button>
+      <button class="filter-tab" data-filter="matched">✅ Matched</button>
+    </section>
+
+    <section class="split">
+      <article class="card">
+        <div class="card-title">Need Queue</div>
+        <div class="card-sub">Assign the best available volunteer to each case.</div>
+        <div class="needs-list" id="dashboard-needs"></div>
+      </article>
+
+      <article class="stack-lg">
+        <div class="card">
+          <div class="card-title">Volunteer Capacity</div>
+          <div class="card-sub">Best-matched volunteers based on current availability.</div>
+          <div class="stack-lg" id="dashboard-volunteers"></div>
+        </div>
+
+        <div class="ai-box">
+          <div class="ai-avatar">
+            <svg viewBox="0 0 24 24"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2M7.5 13A2.5 2.5 0 0 0 5 15.5 2.5 2.5 0 0 0 7.5 18a2.5 2.5 0 0 0 2.5-2.5A2.5 2.5 0 0 0 7.5 13m9 0a2.5 2.5 0 0 0-2.5 2.5 2.5 2.5 0 0 0 2.5 2.5 2.5 2.5 0 0 0 2.5-2.5A2.5 2.5 0 0 0 16.5 13z"/></svg>
+          </div>
+          <div>
+            <div class="ai-label">GEMINI AI ASSIGNMENT INSIGHT</div>
+            <div class="ai-content" id="dashboard-ai-copy">Reviewing open cases and volunteer readiness...</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Activity Timeline</div>
+          <div class="card-sub">Latest updates from reporting and assignment.</div>
+          <div class="stack-lg" id="dashboard-log"></div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+
+      // ── REAL LEAFLET MAP ──────────────────────────────────────────────
+      // Centre on a representative Indian locality (adjust lat/lng to your area)
+      const map = L.map('leaflet-map').setView([22.57, 88.36], 13);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        maxZoom: 18,
+      }).addTo(map);
+
+      // Area → real lat/lng (Kolkata wards as example — change to your city)
+      const areaCoords = {
+        'North Ward':   [22.590, 88.350],
+        'East Area':    [22.565, 88.400],
+        'South Block':  [22.535, 88.370],
+        'West Ward':    [22.572, 88.320],
+        'Central Zone': [22.572, 88.363],
+        'South Ward':   [22.545, 88.345],
+      };
+
+      // Priority → Leaflet marker colour via circle markers
+      const priorityColor = { high: '#c94040', medium: '#e07b39', low: '#2563a8', matched: '#1a6b4a' };
+
+      let mapMarkers = [];
+
+      function refreshMap(needs) {
+        // Clear old markers
+        mapMarkers.forEach(m => map.removeLayer(m));
+        mapMarkers = [];
+
+        needs.forEach(need => {
+          const coords = areaCoords[need.area];
+          if (!coords) return;
+
+          const color = priorityColor[need.priority] || '#888';
+
+          const marker = L.circleMarker(coords, {
+            radius: Math.min(8 + Number(need.people) / 10, 22),
+            fillColor: color,
+            color: '#fff',
+            weight: 2,
+            opacity: 1,
+            fillOpacity: 0.85,
+          }).addTo(map);
+
+          marker.bindPopup(`
+            <strong>${need.category}</strong><br/>
+            📍 ${need.area}<br/>
+            👥 ~${need.people} people<br/>
+            <span style="color:${color};font-weight:600;">${need.priority.toUpperCase()}</span><br/>
+            <em style="font-size:0.8em;">${need.desc.slice(0, 80)}...</em>
+          `);
+
+          mapMarkers.push(marker);
+        });
+      }
+      // ─────────────────────────────────────────────────────────────────
+
+      let activeFilter = 'all';
+
+      function renderDashboard() {
+        const needs      = getNeeds();
+        const volunteers = getVolunteers();
+        const openNeeds  = needs.filter(n => n.status !== 'matched');
+        const peopleImpacted = openNeeds.reduce((sum, n) => sum + Number(n.people || 0), 0);
+        const availableNow   = volunteers.filter(v => v.avail === 'Available Now' || v.avail === 'Flexible');
+        const matchedCount   = needs.filter(n => n.status === 'matched').length;
+
+        // ── Metrics ──
+        document.getElementById('dashboard-metrics').innerHTML = `
+          <div class="metric-card"><div class="metric-num">${openNeeds.length}</div><div class="metric-label">Open Cases</div></div>
+          <div class="metric-card"><div class="metric-num">${peopleImpacted}</div><div class="metric-label">People Impacted</div></div>
+          <div class="metric-card"><div class="metric-num">${availableNow.length}</div><div class="metric-label">Available Volunteers</div></div>
+          <div class="metric-card"><div class="metric-num">${matchedCount}</div><div class="metric-label">Matched Cases</div></div>
+        `;
+
+        // ── Refresh Leaflet map ──
+        refreshMap(needs);
+
+        // ── Need Queue ──
+        const filteredNeeds = needs.filter(n => {
+          if (activeFilter === 'all')     return true;
+          if (activeFilter === 'matched') return n.status === 'matched';
+          return n.priority === activeFilter && n.status !== 'matched';
+        });
+
+        document.getElementById('dashboard-needs').innerHTML = filteredNeeds.length
+          ? filteredNeeds.map(need => {
+              const bestMatch = getBestMatch(need.category, volunteers);
+              const isMatched = need.status === 'matched';
+              return `
+                <article class="need-card">
+                  <div class="need-icon ${need.priority}">${need.icon}</div>
+                  <div class="need-info">
+                    <div class="need-title">${need.category}</div>
+                    <div class="need-meta">
+                      <span>📍 ${need.area}</span>
+                      <span>👥 ${need.people} people</span>
+                      <span>By: ${need.reporter}</span>
+                    </div>
+                    <div class="need-desc">${need.desc}</div>
+                    <div class="need-meta" style="margin-top:8px;">
+                      <span class="badge badge-${need.priority}">${need.priority.toUpperCase()}</span>
+                      <span>${isMatched ? '✅ Assigned & in progress' : `🤖 Best match: ${bestMatch.name}`}</span>
+                    </div>
+                  </div>
+                  <button class="assign-btn ${isMatched ? 'done' : ''}" data-need-id="${need.id}" ${isMatched ? 'disabled' : ''}>
+                    ${isMatched ? 'Assigned' : 'Assign →'}
+                  </button>
+                </article>`;
+            }).join('')
+          : '<div class="empty-state">No cases match this filter.</div>';
+
+        // ── Volunteer Capacity ──
+        document.getElementById('dashboard-volunteers').innerHTML = availableNow.slice(0, 5).map(vol => `
+          <div class="list-row">
+            <div>
+              <div class="list-title">${vol.name}</div>
+              <div class="list-sub">${vol.skill} · ${vol.area}</div>
+            </div>
+            <span class="inline-chip">${vol.avail}</span>
+          </div>
+        `).join('');
+
+        // ── AI Insight (static for dashboard, real AI is on report.html) ──
+        const highestNeed = openNeeds.find(n => n.priority === 'high');
+        document.getElementById('dashboard-ai-copy').textContent = highestNeed
+          ? `${highestNeed.category} in ${highestNeed.area} is the top priority. ${availableNow.length} volunteers are ready, and ${getBestMatch(highestNeed.category, volunteers).name} is the strongest immediate match.`
+          : 'All high-priority cases are handled. Monitor for new submissions.';
+
+        // ── Activity Log ──
+        document.getElementById('dashboard-log').innerHTML = getLog().slice(0, 5).map(item => `
+          <div class="activity-item">
+            <div class="activity-icon" style="color:${item.color};">${item.icon}</div>
+            <div>
+              <div>${item.text}</div>
+              <div class="activity-time">${item.time}</div>
+            </div>
+          </div>
+        `).join('');
+
+        // ── Assign button listeners ──
+        document.querySelectorAll('.assign-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const needId    = Number(btn.dataset.needId);
+            const allNeeds  = getNeeds();
+            const need      = allNeeds.find(n => n.id === needId);
+            if (!need || need.status === 'matched') return;
+
+            const bestMatch  = getBestMatch(need.category, getVolunteers());
+            need.status      = 'matched';
+            need.priority    = 'matched';
+            need.icon        = '✅';
+            need.desc        = `Assigned to ${bestMatch.name} (${bestMatch.skill}). ${need.desc}`;
+            saveNeeds(allNeeds);
+            addLog('✅', 'var(--green)', `${bestMatch.name} assigned to ${need.category}, ${need.area}`);
+            showToast(`✅ ${bestMatch.name} assigned to ${need.category}`);
+            renderDashboard();
+          });
+        });
+      }
+
+      // ── Filter tabs ──
+      document.querySelectorAll('#dashboard-filters .filter-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeFilter = btn.dataset.filter;
+          document.querySelectorAll('#dashboard-filters .filter-tab').forEach(t => t.classList.remove('active'));
+          btn.classList.add('active');
+          renderDashboard();
+        });
+      });
+
+      renderDashboard();
+    });
+  </script>
+</body>
+</html>
