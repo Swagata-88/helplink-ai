@@ -95,7 +95,7 @@ function markActiveNav() {
 }
 
 // ── GEMINI API ──
-const GEMINI_API_KEY = 'AIzaSyDCpMg5WzrucWQPfGI9XKQ7E6wkQFiLy50';
+const GEMINI_API_KEY = 'AIzaSyDCjjkryhdOIkjigjeoPkfkkiskd';
 const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`;
 
 async function analyseWithGemini(category, area, people, description) {
